@@ -4,6 +4,8 @@ All notable changes to watui. Versions follow [Semantic Versioning](https://semv
 
 ## [Unreleased]
 
+## [v0.1.4] - 2026-12-02
+
 ### Added
 - Pinned messages show: the newest pin in the chat header, a pin icon next to the message. Pins from others and from your phone count too, and expire when WhatsApp's do.
 - Per-chat lists: `P` pinned messages, `*` starred messages, `M` media (type to search) — pick one to jump to it. Also in the chat menu and as `:pinned`, `:starred`, `:media`.
@@ -83,7 +85,8 @@ First release.
 - Text from WhatsApp is cleaned before display (no terminal escape sequences).
 - Only a message's author can edit it; the author or a group admin can delete it.
 
-[Unreleased]: https://github.com/hafizosina/watui/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/hafizosina/watui/compare/v0.1.4...HEAD
+[v0.1.4]: https://github.com/hafizosina/watui/compare/v0.1.3...v0.1.4
 [v0.1.3]: https://github.com/hafizosina/watui/compare/v0.1.2...v0.1.3
 [v0.1.2]: https://github.com/hafizosina/watui/compare/v0.1.1...v0.1.2
 [v0.1.1]: https://github.com/hafizosina/watui/compare/v0.1.0...v0.1.1
