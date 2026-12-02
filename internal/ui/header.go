@@ -36,7 +36,7 @@ func (m Model) headerView(w int) string {
 	if chat.Archived {
 		icons += " " + styleDim.Render("archived")
 	}
-	hint := styleDim.Render(":info details ")
+	hint := m.headerItemsView()
 	title := name
 	if chat.IsGroup {
 		title = iconGroup + " " + name
@@ -47,6 +47,15 @@ func (m Model) headerView(w int) string {
 
 	sub := ansi.Truncate(m.headerSubtitle(chat.IsGroup), max(4, w-7), "…")
 	line2 := " " + blank + " " + styleDim.Render(sub)
+	if pin := m.pinLine(); pin != "" {
+		// the pinned message first: the member list / number is also in :info
+		pin = ansi.Truncate(pin, max(4, w-7), "…")
+		rest := ""
+		if room := w - 7 - lipgloss.Width(pin) - 3; room > 8 && sub != "" {
+			rest = styleDim.Render(" · " + ansi.Truncate(sub, room, "…"))
+		}
+		line2 = " " + blank + " " + lipgloss.NewStyle().Foreground(colYellow).Render(pin) + rest
+	}
 	return line1 + "\n" + line2
 }
 
@@ -79,4 +88,22 @@ func (m Model) headerSubtitle(group bool) string {
 		parts = append(parts, "not in your contacts")
 	}
 	return strings.Join(parts, " · ")
+}
+
+// headerItemsView is the right side of the header's first line: Info · Pinned · Starred · Media,
+// the picked one highlighted while the header has focus (ctrl+k from Messages).
+func (m Model) headerItemsView() string {
+	focused := m.focus == focusHeader && m.mode == modeNormal
+	var parts []string
+	for i, it := range m.headerItems() {
+		st := styleDim
+		if focused {
+			st = lipgloss.NewStyle().Foreground(colFg)
+			if i == m.headerSel {
+				st = lipgloss.NewStyle().Background(colHighlight).Foreground(colBlue).Bold(true)
+			}
+		}
+		parts = append(parts, st.Render(" "+it+" "))
+	}
+	return strings.Join(parts, styleDim.Render("·")) + " "
 }

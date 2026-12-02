@@ -48,6 +48,7 @@ const (
 	focusList focus = iota
 	focusChat
 	focusProfiles
+	focusHeader // the box above Messages: who the chat is with, Info / Pinned / Starred / Media
 )
 
 const (
@@ -112,6 +113,10 @@ type Model struct {
 	forceShow    map[string]bool
 	forceHide    map[string]bool
 	shownImages  map[string]media.Quality
+	pins         []store.Message // the open chat's pinned messages, newest pin first
+	pinned       map[string]bool
+	listCounts   store.ListCounts // the open chat's pinned / starred / media
+	headerSel    int
 	pendingGroup []string
 	info         *infoState
 	ringing      *ringing
@@ -400,6 +405,7 @@ func (m *Model) refresh() {
 			m.setFlash("load messages: "+err.Error(), true)
 			return
 		}
+		m.loadPins()
 		selID, wasLast := "", m.sel >= len(m.messages)-1
 		if cur, ok := m.selected(); ok {
 			selID = cur.ID
@@ -548,6 +554,7 @@ func (m *Model) open(jid string) {
 	}
 	m.messages = msgs
 	m.sel = len(msgs) - 1
+	m.loadPins()
 	m.renderMessages(true)
 }
 

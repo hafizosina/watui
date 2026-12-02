@@ -50,7 +50,7 @@ func (m Model) View() string {
 		right = panel(m.infoTitle(), m.infoFooter(), m.infoView(chatW-2, mainH-2), chatW, mainH, m.mode == modeNormal && m.focus == focusChat)
 	} else {
 		right = lipgloss.JoinVertical(lipgloss.Left,
-			panel("", "", m.headerView(chatW-2), chatW, headerH, false),
+			panel("", "", m.headerView(chatW-2), chatW, headerH, m.mode == modeNormal && m.focus == focusHeader),
 			panel(m.messagesTitle(), m.messagesFooter(), m.messagesView(chatW-2, msgsH-2), chatW, msgsH, m.mode != modeInsert && m.focus == focusChat),
 			panel(m.composeTitle(), m.composeFooter(), m.input.View(), chatW, m.composeH(), m.mode == modeInsert),
 		)
@@ -751,6 +751,9 @@ func (m Model) suffix(msg store.Message) string {
 	if msg.Starred {
 		suffix += lipgloss.NewStyle().Foreground(colYellow).Render(" ★")
 	}
+	if m.pinned[msg.ID] {
+		suffix += lipgloss.NewStyle().Foreground(colYellow).Render(" " + iconPin)
+	}
 	if msg.FromMe {
 		suffix += " " + statusIcon(msg.Status)
 	}
@@ -851,6 +854,8 @@ func (m Model) hintPairs() [][2]string {
 			return [][2]string{{"Delete", "d"}, {"Yank", "y"}, {"Change", "c"}, {"Case", "~ u U"}, {"Swap end", "o"}, {"Large", "ctrl+g"}, {"Cancel", "esc"}}
 		}
 		return [][2]string{{"Send", "ctrl+s"}, {"Newline", "enter"}, {"Normal", "esc / jk"}, {"Paste file", "ctrl+v"}, {"Large", "ctrl+g"}, {"Editor", "ctrl+e"}}
+	case m.focus == focusHeader:
+		return [][2]string{{"Pick", "h/l"}, {"Open", "enter"}, {"Messages", "^j / esc"}, {"Profile", "^h"}}
 	case m.focus == focusProfiles:
 		return [][2]string{{"Profiles", "enter"}, {"Actions", "space"}, {"Add", "a"}, {"Next/prev profile", "gt/gT"}, {"Chats", "^j"}}
 	case m.focus == focusList:
@@ -888,7 +893,7 @@ func helpView(w int) string {
 		{"A", "toggle archived chats"},
 		{"n", "new chat / new group (search contacts or type a number)"},
 		{"p", "open the chat and paste a copied file / picture / text into it"},
-		{"space", "chat menu: info, pin, mute, archive, read/unread, delete, leave"},
+		{"space", "chat menu: info, pinned/starred/media, pin, mute, archive, read/unread, delete"},
 		{"", ""},
 		{"", "Messages"},
 		{"j / k", "select next / previous message"},
@@ -901,6 +906,7 @@ func helpView(w int) string {
 		{"e", "write the message in $EDITOR"},
 		{"p", "paste: copied file(s) or picture → attach (text → Compose)"},
 		{"u", "upload: pick files to send (file dialog; :upload <path> also works)"},
+		{"P / * / M", "pinned / starred messages / media of this chat (pick one to jump to it)"},
 		{"esc", "drop attachments / cancel reply"},
 		{"q / esc", "back to chats"},
 		{"", ""},
@@ -919,7 +925,8 @@ func helpView(w int) string {
 		{"gt / gT", "next / previous profile"},
 		{"tab", "switch between chats and messages"},
 		{"ctrl+h / ctrl+l", "chats / messages (then tmux pane)"},
-		{"ctrl+j / ctrl+k", "messages ↔ compose (then tmux pane)"},
+		{"ctrl+j / ctrl+k", "header ↔ messages ↔ compose (then tmux pane)"},
+		{"header", "info · pinned · starred · media: h/l pick, enter open"},
 		{"J / K", "open next / previous chat"},
 		{"ctrl+t", "sticker picker"},
 		{"ctrl+x", "decline a ringing call"},

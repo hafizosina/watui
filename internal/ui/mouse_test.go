@@ -84,3 +84,27 @@ func TestMouse(t *testing.T) {
 		t.Fatal("clicking a menu item should run it")
 	}
 }
+
+func TestComposeNormalPanelKeys(t *testing.T) {
+	m := step(testModel(t), tea.WindowSizeMsg{Width: 110, Height: 30}, ChangedMsg{})
+	m = step(m, key("enter"), key("i"), key("esc"))
+	if m.mode != modeInsert || m.input.mode != vimNormal {
+		t.Fatalf("want Compose NORMAL, mode=%v vim=%v", m.mode, m.input.mode)
+	}
+	m = step(m, key("2"))
+	if m.mode != modeNormal || m.focus != focusList {
+		t.Fatalf("2 should focus Chats, mode=%v focus=%v", m.mode, m.focus)
+	}
+	m = step(m, key("4"), key("esc"), key("3"))
+	if m.mode != modeNormal || m.focus != focusChat {
+		t.Fatalf("3 should focus Messages, mode=%v focus=%v", m.mode, m.focus)
+	}
+	m = step(m, key("4"), key("esc"), key("1"))
+	if m.focus != focusProfiles {
+		t.Fatalf("1 should focus Profile, focus=%v", m.focus)
+	}
+	m = step(m, key("4"), key("esc"), key("r"), key("2"))
+	if m.mode != modeInsert {
+		t.Fatal("r2 should replace a character, not leave Compose")
+	}
+}

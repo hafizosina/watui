@@ -9,7 +9,9 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hafizosina/watui/internal/store"
@@ -218,8 +220,60 @@ func (c *Client) Pin(ctx context.Context, m store.Message, pin bool, duration ti
 			MessageAddOnDurationInSecs: proto.Uint32(uint32(duration.Seconds())),
 		}
 	}
-	_, err = c.WA.SendMessage(ctx, jid, content)
-	return err
+	if _, err = c.WA.SendMessage(ctx, jid, content); err != nil {
+		return err
+	}
+	now := time.Now()
+	if pin {
+		c.check(c.Store.PinMessage(m.ChatJID, m.ID, now, now.Add(duration)))
+	} else {
+		c.check(c.Store.UnpinMessage(m.ChatJID, m.ID, now))
+	}
+	c.notify()
+	return nil
+}
+
+// DefaultPinDuration is used when a pin arrives without one (WhatsApp's default is 7 days).
+const DefaultPinDuration = 7 * 24 * time.Hour
+
+// onPin applies a pin or unpin someone made (or you made on your phone).
+func (c *Client) onPin(chat types.JID, e *events.Message, p *waE2E.PinInChatMessage) {
+	at := e.Info.Timestamp
+	if ms := p.GetSenderTimestampMS(); ms > 0 {
+		at = time.UnixMilli(ms)
+	}
+	d := time.Duration(e.Message.GetMessageContextInfo().GetMessageAddOnDurationInSecs()) * time.Second
+	c.applyPin(chat, p.GetKey().GetID(), p.GetType() == waE2E.PinInChatMessage_PIN_FOR_ALL,
+		p.GetType() == waE2E.PinInChatMessage_UNPIN_FOR_ALL, at, d)
+}
+
+// onHistoryPin applies the pin a history-sync message carries (pins made before watui was linked).
+func (c *Client) onHistoryPin(chat types.JID, msgID string, p *waWeb.PinInChat) {
+	id := p.GetKey().GetID()
+	if id == "" {
+		id = msgID
+	}
+	at := time.UnixMilli(p.GetSenderTimestampMS())
+	if p.GetSenderTimestampMS() == 0 {
+		at = time.UnixMilli(p.GetServerTimestampMS())
+	}
+	d := time.Duration(p.GetMessageAddOnContextInfo().GetMessageAddOnDurationInSecs()) * time.Second
+	c.applyPin(chat, id, p.GetType() == waWeb.PinInChat_PIN_FOR_ALL, p.GetType() == waWeb.PinInChat_UNPIN_FOR_ALL, at, d)
+}
+
+func (c *Client) applyPin(chat types.JID, id string, pin, unpin bool, at time.Time, d time.Duration) {
+	if id == "" {
+		return
+	}
+	switch {
+	case pin:
+		if d <= 0 {
+			d = DefaultPinDuration
+		}
+		c.check(c.Store.PinMessage(chat.String(), id, at, at.Add(d)))
+	case unpin:
+		c.check(c.Store.UnpinMessage(chat.String(), id, at))
+	}
 }
 
 func (c *Client) Forward(ctx context.Context, m store.Message, toChatJID string) error {

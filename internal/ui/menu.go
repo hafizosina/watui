@@ -444,10 +444,16 @@ func (m *Model) openMessageMenu() {
 		items = append(items, menuItem{label: label, key: "s", run: func(m *Model) tea.Cmd {
 			return m.actionCmd(label+"red", func(ctx context.Context) error { return m.wa.Star(ctx, msg, !msg.Starred) })
 		}})
-		items = append(items, menuItem{label: "Pin…", key: "p", run: func(m *Model) tea.Cmd {
-			m.openPinMenu(msg)
-			return nil
-		}})
+		if m.pinned[msg.ID] {
+			items = append(items, menuItem{label: "Unpin", key: "p", run: func(m *Model) tea.Cmd {
+				return m.actionCmd("unpinned", func(ctx context.Context) error { return m.wa.Pin(ctx, msg, false, 0) })
+			}})
+		} else {
+			items = append(items, menuItem{label: "Pin…", key: "p", run: func(m *Model) tea.Cmd {
+				m.openPinMenu(msg)
+				return nil
+			}})
+		}
 	}
 	if wa.CanRevoke(msg) {
 		items = append(items, menuItem{label: "Delete for everyone", key: "d", danger: true, run: func(m *Model) tea.Cmd {

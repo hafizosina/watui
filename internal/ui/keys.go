@@ -42,10 +42,19 @@ func (m Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if (m.focus == focusList || m.focus == focusProfiles) && m.mode == modeNormal {
 				return m, tmuxPane("-L")
 			}
+			if m.focus == focusHeader && m.mode == modeNormal {
+				m.focus = focusProfiles
+				m.profCursor = m.active
+				return m, nil
+			}
 			m.enterNormal()
 			m.focus = focusList
 			return m, nil
 		case "ctrl+l":
+			if m.focus == focusProfiles && m.mode == modeNormal && m.openJID != "" && m.info == nil {
+				m.focus = focusHeader
+				return m, nil
+			}
 			if (m.focus == focusList || m.focus == focusProfiles) && m.openJID != "" {
 				m.enterNormal()
 				m.focus = focusChat
@@ -65,6 +74,9 @@ func (m Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.focus = focusProfiles
 				m.profCursor = m.active
 				return m, nil
+			case m.mode == modeNormal && m.focus == focusChat && m.openJID != "" && m.info == nil:
+				m.focus = focusHeader
+				return m, nil
 			case m.mode == modeNormal:
 				return m, tmuxPane("-U")
 			}
@@ -75,6 +87,10 @@ func (m Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			case m.mode == modeNormal && m.focus == focusProfiles:
 				m.focus = focusList
+				return m, nil
+			case m.mode == modeNormal && m.focus == focusHeader:
+				m.focus = focusChat
+				m.renderMessages(false)
 				return m, nil
 			case m.mode == modeNormal:
 				return m, tmuxPane("-D")
@@ -157,6 +173,12 @@ func (m Model) insertKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "p", "P":
 		if m.input.mode == vimNormal && m.input.pending == "" {
 			return m, vimPasteCmd(k.String())
+		}
+	case "1", "2", "3", "4":
+		// panel shortcuts work from Compose's NORMAL too (it has no counts)
+		if m.input.mode == vimNormal && m.input.pending == "" {
+			m.enterNormal()
+			return m.normalKey(k)
 		}
 	}
 	if m.input.HandleKey(k) == editLeave {
@@ -303,6 +325,12 @@ func (m Model) normalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.focus {
+	case focusHeader:
+		if m.openJID == "" {
+			m.focus = focusList
+			return m, nil
+		}
+		return m.headerKey(key)
 	case focusProfiles:
 		return m.profilesKey(key)
 	case focusList:
@@ -391,6 +419,12 @@ func (m Model) chatKey(key string) (tea.Model, tea.Cmd) {
 		}
 	case "u":
 		return m, m.openFilePicker()
+	case "P":
+		m.openMessageList(m.openJID, listPinned)
+	case "*":
+		m.openMessageList(m.openJID, listStarred)
+	case "M":
+		m.openMessageList(m.openJID, listMedia)
 	case "n", "N":
 		if m.msgSearch != "" {
 			m.stepHit(key == "n")
@@ -611,6 +645,15 @@ func (m Model) runCommand(cmd string) (tea.Model, tea.Cmd) {
 		return m, m.personInfoCmd(m.openJID, m.names[m.openJID])
 	case "me":
 		return m, m.myInfoCmd()
+	case "pinned", "starred", "media":
+		jid := m.openJID
+		if m.focus == focusList {
+			if c, ok := m.currentChat(); ok {
+				jid = c.JID
+			}
+		}
+		m.openMessageList(jid, map[string]listKind{"pinned": listPinned, "starred": listStarred, "media": listMedia}[name])
+		return m, nil
 	case "group":
 		_, name, _ := strings.Cut(cmd, " ")
 		if len(m.pendingGroup) == 0 {

@@ -157,7 +157,7 @@ From the shell: `watui add work`, `watui profiles`, `watui logout work`. Your fi
 
 The screen has two panes: **chat list** (left) and **messages** (right). `Tab` switches between them. Press `?` inside the app for the full list.
 
-A header above the messages shows who the open chat is with: avatar, name, pin/mute, and below it their number (and "not in your contacts") or, for a group, how many members and who.
+A header above the messages shows who the open chat is with: avatar, name, pin/mute, and below it their number (and "not in your contacts") or, for a group, how many members and who. On the right: **Contact / Group info · Pinned · Starred · Media** with their counts. `Ctrl+k` from Messages (or `Ctrl+l` from Profile) moves into the header: `h`/`l` pick, `Enter` opens (a list: pick a message to jump to it), `Ctrl+j` / `Esc` back to Messages, `Ctrl+h` to Profile.
 
 | Mode | Key | Action |
 |---|---|---|
@@ -170,7 +170,7 @@ A header above the messages shows who the open chat is with: avatar, name, pin/m
 | | `A` | show archived chats (or `Enter` on the ** Archived (N)** row at the top; **← Back to chats** returns) |
 | | `n` | new chat / new group (also `:new`) |
 | | `p` | open the highlighted chat and paste a copied picture, file or text into it |
-| | `Space` | chat menu: Open · Contact / Group info · Pin · Mute (8h / 1 week / always) · Archive · Mark read/unread · Copy number · Leave group · Delete chat |
+| | `Space` | chat menu: Open · Contact / Group info · Pinned / Starred messages · Media · Pin · Mute (8h / 1 week / always) · Archive · Mark read/unread · Copy number · Leave group · Delete chat |
 | NORMAL (messages) | `j` / `k` | select next / previous message |
 | | `Ctrl+d` / `Ctrl+u`, `gg` / `G` | jump (a chat opens with its newest 200 messages; `k` or `gg` at the top loads older ones) |
 | | `Space` | message menu (like right-click); with messages marked, the bulk menu |
@@ -178,11 +178,12 @@ A header above the messages shows who the open chat is with: avatar, name, pin/m
 | | `v` / `V` | mark a message · start / keep a range (see [Selecting several messages](#selecting-several-messages)) |
 | | `p` | paste a copied picture, file or text (see [Sending files and pictures](#sending-files-and-pictures)) |
 | | `u` | pick files to send (file dialog) |
+| | `P` / `*` / `M` | the chat's pinned messages / starred messages / media (pictures, videos, voice notes, files; type to search). Pick one to jump to it |
 | | `i` / `a` / `Enter` | type a message |
 | | `e` | write the message in `$EDITOR` (`nvim` if it isn't set) |
 | | `q` / `Esc` | back to the list |
 | anywhere | `Ctrl+h` / `Ctrl+l` | Chats / Messages box; at the edge, the tmux pane next door |
-| | `Ctrl+j` / `Ctrl+k` | Messages ↔ Compose (Compose opens in NORMAL; from Compose only in NORMAL); at the edge, the tmux pane above/below |
+| | `Ctrl+j` / `Ctrl+k` | Header ↔ Messages ↔ Compose (Compose opens in NORMAL; from Compose only in NORMAL); at the edge, the tmux pane above/below |
 | | `J` / `K` | next / previous chat |
 | | `Ctrl+t` | sticker picker (Messages or Compose) |
 | | `Ctrl+g` | large Compose on / off (Messages or Compose) |
@@ -202,7 +203,7 @@ A header above the messages shows who the open chat is with: avatar, name, pin/m
 | Mode | Keys |
 |---|---|
 | INSERT | type; `Enter` new line; `Esc` or `jk` → NORMAL; `Ctrl+w` delete word; `Ctrl+u` delete to line start |
-| NORMAL | `h j k l w b e 0 ^ $ gg G` move · `i a I A o O` insert · `x X dd D dw de diw daw` delete · `cw ce ciw cc C s S` change · `yy Y yiw p P` yank/paste · `u` / `Ctrl+r` undo/redo · `J` join · `~` case · `r` replace · `v` / `V` visual · `Esc` leaves Compose |
+| NORMAL | `h j k l w b e 0 ^ $ gg G` move · `i a I A o O` insert · `x X dd D dw de diw daw` delete · `cw ce ciw cc C s S` change · `yy Y yiw p P` yank/paste · `u` / `Ctrl+r` undo/redo · `J` join · `~` case · `r` replace · `v` / `V` visual · `1`–`4` jump to a panel · `Esc` leaves Compose |
 | VISUAL / V-LINE | move to extend · `d` / `x` delete · `y` yank · `c` change · `~ u U` case · `o` other end · `p` replace with yank · `Esc` back |
 
 **Clipboard:** Compose shares the system clipboard. What you **yank** (`yy`, `yw`, visual `y`, …) can be pasted into other apps, and `p`/`P` paste whatever was copied last — in watui or elsewhere (Sublime, browser…). Your own line yank still pastes as a line. A copied picture or file is attached instead. Deleting (`dd`, `x`, `dw`, `cw`, visual `d`, …) only deletes: it never touches the clipboard, so text you copied elsewhere stays ready to paste.
@@ -271,7 +272,7 @@ Select a message with `j`/`k`, press `Space`. Move with `Ctrl+n`/`Ctrl+p`, pick 
 | Copy text | `y` | to the system clipboard |
 | Forward | `f` | type to search a chat, `Enter` to send |
 | Star / Unstar | `s` | ★ shows next to the message |
-| Pin | `p` | 24 hours, 7 days or 30 days, or unpin |
+| Pin / Unpin | `p` | 24 hours, 7 days or 30 days. The newest pin shows in the chat header (`N pinned` when there are more), and a pin icon next to the message; pins from others and from your phone show too |
 | Delete for everyone | `d` | your own messages, first 2 days; asks first |
 | Message info | `I` | your message: when sent, delivered and read (group: who read it and when, who only got it, how many are still waiting; `▶ played` for voice notes). Someone else's: when they sent it, when it reached this computer, when you read it. Updates live; `j`/`k` scroll, `Esc` back |
 
@@ -314,6 +315,7 @@ While typing after `:`, a popup suggests commands (with a short description) and
 |---|---|
 | `:new` | new chat / new group |
 | `:info` · `:me` | details of the open chat · your own profile |
+| `:pinned` · `:starred` · `:media` | pinned messages, starred messages, media of the chat (same as `P` / `*` / `M`) |
 | `:profile <name>` · `:profile add <name>` · `:profile rename <name> <label>` | switch, add or rename a profile |
 | `:theme [name]` | theme picker, or switch directly |
 | `:sticker` | send a recent sticker |
@@ -410,7 +412,7 @@ Saved files (`S` in the message menu) go to `~/Downloads/WhatsApp/`.
 
 ## Not supported yet
 
-Recording and sending voice notes, sending a file as a reply, searching all chats at once (`/` searches the open chat), playing video inside the terminal, Lottie (vector) stickers, voice/video calls, showing which message is pinned.
+Recording and sending voice notes, sending a file as a reply, searching all chats at once (`/` searches the open chat), playing video inside the terminal, Lottie (vector) stickers, voice/video calls.
 
 Also not yet: native Windows (use WSL2, see [Platform support](#platform-support)), clickable notifications on macOS, and the clipboard on pure Wayland without XWayland (`wl-clipboard`).
 

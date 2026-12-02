@@ -4,6 +4,18 @@ All notable changes to watui. Versions follow [Semantic Versioning](https://semv
 
 ## [Unreleased]
 
+### Added
+- Pinned messages show: the newest pin in the chat header, a pin icon next to the message. Pins from others and from your phone count too, and expire when WhatsApp's do.
+- Per-chat lists: `P` pinned messages, `*` starred messages, `M` media (type to search) — pick one to jump to it. Also in the chat menu and as `:pinned`, `:starred`, `:media`.
+- The chat header is a panel: it shows Contact / Group info · Pinned · Starred · Media with counts. `Ctrl+k` from Messages (`Ctrl+l` from Profile) moves into it, `h`/`l` pick, `Enter` opens, `Ctrl+j` back.
+- The message menu offers Unpin directly on a pinned message.
+
+### Fixed
+- Starred messages from your phone could be missing: a star that arrived before its message was dropped. watui now keeps it until the message arrives, and asks WhatsApp once for all stars again. Stars and pins inside the history sent at login are read too.
+
+### Changed
+- `1`–`4` jump to a panel from Compose's NORMAL mode too, not only from the chat list and messages.
+
 ## [v0.1.3] - 2026-11-24
 
 ### Added

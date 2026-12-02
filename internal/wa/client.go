@@ -106,7 +106,10 @@ func (c *Client) handle(evt any) {
 	case *events.Connected:
 		c.setState(StateConnected)
 		go c.loadGroupNames(ctx)
-		c.backfillOnce.Do(func() { go c.backfillForMe() })
+		c.backfillOnce.Do(func() {
+			go c.backfillForMe()
+			go c.resyncStarsOnce(ctx)
+		})
 	case *events.Disconnected:
 		c.setState(StateDisconnected)
 	case *events.StreamReplaced:
@@ -233,6 +236,15 @@ func (c *Client) onMessage(ctx context.Context, e *events.Message, history bool)
 	if e.Message.GetEncReactionMessage() != nil {
 		return
 	}
+	if history && e.SourceWebMsg != nil {
+		if p := e.SourceWebMsg.GetPinInChat(); p != nil {
+			c.onHistoryPin(chat, e.Info.ID, p)
+		}
+	}
+	if p := e.Message.GetPinInChatMessage(); p != nil {
+		c.onPin(chat, e, p)
+		return
+	}
 	text := messageText(e.Message)
 	if text == "" {
 		return
@@ -283,6 +295,9 @@ func (c *Client) onMessage(ctx context.Context, e *events.Message, history bool)
 		msg.RepliesMe = quoteSender != "" && quoteSender == c.ownJID().String()
 	}
 	c.check(c.Store.PutMessage(msg))
+	if history && e.SourceWebMsg.GetStarred() {
+		c.check(c.Store.SetStarred(msg.ChatJID, msg.ID, true))
+	}
 	if !history && !e.Info.IsFromMe {
 		c.mu.Lock()
 		fn := c.incoming
@@ -822,4 +837,23 @@ func (c *Client) MessageInfo(m store.Message) (MessageInfo, error) {
 	}
 	rec, read, err := c.Store.MessageTimes(m.ChatJID, m.ID)
 	return MessageInfo{Received: rec, Read: read}, err
+}
+
+// resyncStarsOnce asks WhatsApp once for all starred messages again. Older watui
+// lost stars that arrived before their message did (app state comes before history).
+func (c *Client) resyncStarsOnce(ctx context.Context) {
+	const job = "stars_resync_v2" // v1 ran without events, so it restored nothing
+	if done, err := c.Store.Done(job); err != nil || done {
+		return
+	}
+	// a full sync only reports what it finds (each star as an events.Star) with this on
+	c.WA.EmitAppStateEventsOnFullSync = true
+	err := c.WA.FetchAppState(ctx, appstate.WAPatchRegularHigh, true, false)
+	c.WA.EmitAppStateEventsOnFullSync = false
+	if err != nil {
+		c.log.Warnf("resync stars: %v", err)
+		return
+	}
+	c.check(c.Store.MarkDone(job))
+	c.notify()
 }

@@ -105,7 +105,7 @@ CREATE INDEX IF NOT EXISTS messages_unread ON messages (chat_jid) WHERE read = 0
 `
 
 func Open(db *sql.DB) (*Store, error) {
-	if _, err := db.Exec(schema + receiptsSchema + draftsSchema); err != nil {
+	if _, err := db.Exec(schema + receiptsSchema + draftsSchema + pinsSchema); err != nil {
 		return nil, err
 	}
 	s := &Store{db: db}
@@ -225,6 +225,13 @@ func (s *Store) PutMessage(m Message) error {
 	if err != nil {
 		return err
 	}
+	if res, err := s.db.Exec(`DELETE FROM pending_stars WHERE chat_jid = ? AND msg_id = ?`, m.ChatJID, m.ID); err != nil {
+		return err
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := s.db.Exec(`UPDATE messages SET starred = 1 WHERE chat_jid = ? AND id = ?`, m.ChatJID, m.ID); err != nil {
+			return err
+		}
+	}
 	return s.TouchChat(m.ChatJID, m.TS)
 }
 
@@ -299,6 +306,9 @@ func (s *Store) DeleteChat(jid string) error {
 		return err
 	}
 	if _, err := s.db.Exec(`DELETE FROM drafts WHERE jid = ?`, jid); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`DELETE FROM pins WHERE chat_jid = ?`, jid); err != nil {
 		return err
 	}
 	_, err := s.db.Exec(`DELETE FROM chats WHERE jid = ?`, jid)
@@ -404,8 +414,20 @@ func (s *Store) Messages(jid string, limit int) ([]Message, error) {
 	return out, rows.Err()
 }
 
+// SetStarred stars or unstars a message. A star for a message not stored yet
+// (app state sync runs before history sync) waits until the message arrives.
 func (s *Store) SetStarred(chatJID, id string, starred bool) error {
-	_, err := s.db.Exec(`UPDATE messages SET starred = ? WHERE chat_jid = ? AND id = ?`, starred, chatJID, id)
+	res, err := s.db.Exec(`UPDATE messages SET starred = ? WHERE chat_jid = ? AND id = ?`, starred, chatJID, id)
+	if err != nil {
+		return err
+	}
+	if !starred {
+		_, err = s.db.Exec(`DELETE FROM pending_stars WHERE chat_jid = ? AND msg_id = ?`, chatJID, id)
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		_, err = s.db.Exec(`INSERT INTO pending_stars (chat_jid, msg_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, chatJID, id)
+	}
 	return err
 }
 

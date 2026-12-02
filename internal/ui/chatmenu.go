@@ -35,6 +35,21 @@ func (m *Model) openChatMenu() {
 		}})
 	}
 
+	items = append(items,
+		menuItem{label: "Pinned messages…", key: "P", run: func(m *Model) tea.Cmd {
+			m.openMessageList(jid, listPinned)
+			return nil
+		}},
+		menuItem{label: "Starred messages…", key: "s", run: func(m *Model) tea.Cmd {
+			m.openMessageList(jid, listStarred)
+			return nil
+		}},
+		menuItem{label: "Media…", key: "M", run: func(m *Model) tea.Cmd {
+			m.openMessageList(jid, listMedia)
+			return nil
+		}},
+	)
+
 	pinLabel, pinned := "Pin", !c.Pinned
 	if c.Pinned {
 		pinLabel = "Unpin"
